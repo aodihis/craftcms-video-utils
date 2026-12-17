@@ -30,3 +30,8 @@
 !.vscode/extensions.json
 config.codekit3
 prepros-6.config
+
+# TESTS
+.phpunit.cache
+phpunit.xml
+composer.lock

@@ -1,6 +1,6 @@
 <?php
 /**
- * Get Video Id plugin for Craft CMS 3.x
+ * Video Utils plugin for Craft CMS 6.x
  *
  * Twig filter to get the video id of youtube or Vimeo URL.
  *
@@ -10,44 +10,34 @@
 
 namespace aodihis\videoutils\twigextensions;
 
-use Craft;
-
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
 
 /**
- * Twig can be extended in many ways; you can add extra tags, filters, tests, operators,
- * global variables, and functions. You can even extend the parser itself with
- * node visitors.
- *
- * http://twig.sensiolabs.org/doc/advanced.html
+ * Twig filters for YouTube and Vimeo URLs.
  *
  * @author    aodihis
- * @package   GetVideoId
  * @since     1.0.0
  */
 class VideoUtilsTwigExtension extends AbstractExtension
 {
-    // Public Methods
-    // =========================================================================
+    private const YOUTUBE_HOSTS = [
+        'youtube.com',
+        'www.youtube.com',
+        'm.youtube.com',
+        'music.youtube.com',
+        'youtube-nocookie.com',
+        'www.youtube-nocookie.com',
+        'youtu.be',
+        'www.youtu.be',
+    ];
 
-    /**
-     * Returns the name of the extension.
-     *
-     * @return string The extension name
-     */
-    public function getName() : string
-    {
-        return 'GetVideoId';
-    }
+    private const VIMEO_HOSTS = [
+        'vimeo.com',
+        'www.vimeo.com',
+        'player.vimeo.com',
+    ];
 
-    /**
-     * Returns an array of Twig filters, used in Twig templates via:
-     *
-     *      {{ 'something' | someFilter }}
-     *
-     * @return array
-     */
     public function getFilters() : array
     {
         return [
@@ -63,84 +53,137 @@ class VideoUtilsTwigExtension extends AbstractExtension
         ];
     }
 
-    public function getVideoId($url = null): string 
+    public function getVideoId($url = null): string
     {
-        if ($this->isYoutube($url)) {
-            return $this->getYoutubeId($url);
-        }
-        if ($this->isVimeo($url)) {
-            return $this->getVimeoId($url);
-        }
-        return '';
+        return $this->getYoutubeId($url) ?: $this->getVimeoId($url);
     }
 
     public function isYoutube($url = null): bool
     {
-        if(strpos($url, 'youtube.com/') !== false) 
-            return true;
-        if(strpos($url, 'youtu.be/') !== false)
-            return true;
-        return false;
-    
+        return in_array($this->parseUrl($url)['host'], self::YOUTUBE_HOSTS, true);
     }
 
-    public function isVimeo($url = null): bool 
+    public function isVimeo($url = null): bool
     {
-        if(strpos($url, 'vimeo.com/') !== false)
-            return true;
-        return false;
+        return in_array($this->parseUrl($url)['host'], self::VIMEO_HOSTS, true);
     }
 
     public function getYoutubeId($url = null): string
     {
-        if (preg_match("/^(?:http(?:s)?:\/\/)?(?:www\.)?(?:m\.)?(?:youtu\.be\/|youtube\.com\/(?:(?:watch)?\?(?:.*&)?v(?:i)?=|(?:embed|v|vi|user|shorts)\/))([^\?&\"'>]+)/", $url, $result)){
-            return $result[1];
+        ['host' => $host, 'path' => $path, 'query' => $query] = $this->parseUrl($url);
+
+        if (!in_array($host, self::YOUTUBE_HOSTS, true)) {
+            return '';
         }
-        return '';
+
+        if (str_ends_with($host, 'youtu.be')) {
+            $id = ltrim($path, '/');
+        } elseif (preg_match('~^/(?:embed|v|vi|shorts|live)/([^/]+)~', $path, $matches)) {
+            $id = $matches[1];
+        } elseif (in_array(rtrim($path, '/'), ['', '/watch'], true)) {
+            $id = $query['v'] ?? $query['vi'] ?? '';
+        } else {
+            return '';
+        }
+
+        if (!is_string($id) || !preg_match('/^[\w-]+/', $id, $matches)) {
+            return '';
+        }
+
+        // Playlist and channel live stream embeds don't point to a single video
+        return in_array($matches[0], ['videoseries', 'live_stream'], true) ? '' : $matches[0];
     }
 
     public function getVimeoId($url = null): string
     {
-        if(preg_match("/(https?:\/\/)?(www\.)?(player\.)?vimeo\.com\/?(showcase\/)*([0-9))([a-z]*\/)*([0-9]{6,11})[?]?.*/", $url, $output_array)) {
-            return $output_array[6];
-        }
-        return '';
+        return $this->parseVimeoUrl($url)['id'];
     }
 
-    public function generateYoutubeEmbedUrl($url = null, $noCookie=false): string
+    public function generateYoutubeEmbedUrl($url = null, $noCookie = false): string
     {
-        if ($noCookie === 'no-cookie') {
-            return 'https://www.youtube-nocookie.com/embed/'.$this->getYoutubeId($url);
+        $id = $this->getYoutubeId($url);
+        if ($id === '') {
+            return '';
         }
-        return 'https://www.youtube.com/embed/'.$this->getYoutubeId($url);
+
+        $domain = $this->isNoCookie($noCookie) ? 'www.youtube-nocookie.com' : 'www.youtube.com';
+
+        return "https://$domain/embed/$id";
     }
 
-    public function generateVimeoEmbedUrl($url = null, $noCookie=false): string
+    public function generateVimeoEmbedUrl($url = null, $noCookie = false): string
     {
-        return 'https://player.vimeo.com/video/'.$this->getVimeoId($url) . ($noCookie == 'no-cookie'  ? '?dnt=1' : '');
+        ['id' => $id, 'hash' => $hash] = $this->parseVimeoUrl($url);
+        if ($id === '') {
+            return '';
+        }
+
+        $params = array_filter([
+            'h' => $hash,
+            'dnt' => $this->isNoCookie($noCookie) ? '1' : '',
+        ]);
+
+        return "https://player.vimeo.com/video/$id" . ($params ? '?' . http_build_query($params) : '');
     }
-  
-    public function generateVideoEmbedUrl($url = null, $noCookie=false): string
+
+    public function generateVideoEmbedUrl($url = null, $noCookie = false): string
     {
-        if ($this->isYoutube($url)) {
-            return $this->generateYoutubeEmbedUrl($url, $noCookie);
-        }
-        if ($this->isVimeo($url)) {
-            return $this->generateVimeoEmbedUrl($url, $noCookie);
-        }
-        return '';
+        return $this->generateYoutubeEmbedUrl($url, $noCookie) ?: $this->generateVimeoEmbedUrl($url, $noCookie);
     }
 
     public function generateYoutubeLiveChatUrl($url = null): string
     {
-        if ($url === null) {
+        $id = $this->getYoutubeId($url);
+        if ($id === '') {
             return '';
         }
-        $domain = Craft::$app->urlManager->hostInfo;
-        $domain = preg_replace("(^https?://)", "", $domain );
-        $domain = rtrim($domain,"/");
-        $ytId = $this->getYoutubeId($url);
-        return "https://www.youtube.com/live_chat?v=$ytId&embed_domain=$domain";
 
+        $domain = request()->getHttpHost();
+
+        return "https://www.youtube.com/live_chat?v=$id&embed_domain=$domain";
+    }
+
+    private function isNoCookie($noCookie): bool
+    {
+        return $noCookie === true || $noCookie === 'no-cookie';
+    }
+
+    /**
+     * Splits a URL, with or without a scheme, into its lowercased host, its path and its query parameters.
+     */
+    private function parseUrl($url): array
+    {
+        $url = trim((string) $url);
+
+        if (!preg_match('~^(?:https?:)?//~i', $url)) {
+            $url = "https://$url";
+        }
+
+        $parts = parse_url($url) ?: [];
+        parse_str($parts['query'] ?? '', $query);
+
+        return [
+            'host' => strtolower($parts['host'] ?? ''),
+            'path' => $parts['path'] ?? '',
+            'query' => $query,
+        ];
+    }
+
+    /**
+     * Returns the video ID and, for unlisted videos, the privacy hash of a Vimeo URL.
+     */
+    private function parseVimeoUrl($url): array
+    {
+        ['host' => $host, 'path' => $path, 'query' => $query] = $this->parseUrl($url);
+
+        $pattern = '~^/(?:(?:video|channels/[^/]+|groups/[^/]+/videos|(?:showcase|album)/\d+/video|ondemand/[^/]+|manage/videos)/)?(\d+)(?:/([0-9a-f]{8,}))?(?:/|$)~';
+
+        if (!in_array($host, self::VIMEO_HOSTS, true) || !preg_match($pattern, $path, $matches)) {
+            return ['id' => '', 'hash' => ''];
+        }
+
+        $hash = $matches[2] ?? $query['h'] ?? '';
+
+        return ['id' => $matches[1], 'hash' => is_string($hash) ? $hash : ''];
     }
 }
