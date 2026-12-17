@@ -2,7 +2,7 @@
     "name": "aodihis/video-utils",
     "description": "Twig filter to get the video id of youtube or Vimeo URL.",
     "type": "craft-plugin",
-    "version": "3.0.2",
+    "version": "4.0.0",
     "keywords": [
         "craft",
         "cms",
@@ -22,11 +22,12 @@
         }
     ],
     "require": {
-        "craftcms/cms": "^5.0.0"
+        "php": "^8.5",
+        "craftcms/cms": "^6.0.0-beta.4"
     },
     "autoload": {
         "psr-4": {
-          "aodihis\\videoutils\\": "src/"
+            "aodihis\\videoutils\\": "src/"
         }
     },
     "extra": {
@@ -35,5 +36,22 @@
         "developer": "aodihis",
         "documentationUrl": "https://github.com/aodihis/craftcms-video-utils#readme",
         "class": "aodihis\\videoutils\\VideoUtils"
-    }
+    },
+    "require-dev": {
+        "orchestra/testbench": "^11.0",
+        "pestphp/pest": "^5.0"
+    },
+    "scripts": {
+        "test": "pest"
+    },
+    "config": {
+        "allow-plugins": {
+            "craftcms/plugin-installer": true,
+            "pestphp/pest-plugin": true,
+            "php-http/discovery": true,
+            "yiisoft/yii2-composer": true
+        }
+    },
+    "minimum-stability": "beta",
+    "prefer-stable": true
 }

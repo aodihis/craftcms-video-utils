@@ -1,10 +1,12 @@
-# Get Video Id plugin for Craft CMS
+# Video Utils plugin for Craft CMS
 
 Twig filter to get the video id of youtube or Vimeo URL.
 
 ## Requirements
 
-This plugin requires Craft CMS 3.0.0 or later.
+This plugin requires Craft CMS 6.0.0-beta.4 or later, and PHP 8.5 or later.
+
+For Craft 5, use version 3.x of the plugin.
 
 ## Installation
 
@@ -18,9 +20,9 @@ To install the plugin, follow these instructions.
 
         composer require aodihis/video-utils
 
-3. In the Control Panel, go to Settings → Plugins and click the “Install” button for Get Video Id.
+3. In the Control Panel, go to Settings → Plugins and click the “Install” button for Video Utils.
 
-## Using Vide Utils
+## Using Video Utils
 
 To check url is vimeo or youtube.
 ```html
@@ -60,3 +62,12 @@ if you wanted to get the embedded video with the no cookie :
 To generate youtube live chat url:
 
 `{{ "url"|generateYoutubeLiveChatUrl }}`
+
+## Testing
+
+The integration tests install the plugin into a Craft app backed by an in-memory SQLite database.
+
+```bash
+composer install
+composer test
+```
