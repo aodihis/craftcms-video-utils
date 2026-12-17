@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
-## 4.0.0 - Unreleased
+## 4.0.0 - 2026-12-18
 ### Changed
 - Requires Craft CMS 6.0.0-beta.4 or later and PHP 8.5 or later.
 - The embed and live chat URL filters now return an empty string when the URL has no video ID.
